@@ -82,9 +82,9 @@
     var RAW = 'https://raw.githubusercontent.com/' + OWNER + '/' + REPO + '/' + BRANCH + '/current.json';
     var API = 'https://api.github.com/repos/' + OWNER + '/' + REPO + '/contents/current.json?ref=' + BRANCH;
     var LAST_KEY = 'ctrls_last_app_url';
-    var HOST_RE = /^https:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.trycloudflare\.com$/;
+    var HOST_RE = /^https:\/\/(?:ctrls\.globalweb\.solutions|[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.trycloudflare\.com)$/;
 
-    // Only ever redirect to the current Cloudflare quick-tunnel host of this project.
+    // Only ever redirect to the Ctrl+S production host (or its legacy quick-tunnel host).
     function validTarget(u) {
       if (typeof u !== 'string') return '';
       u = u.trim().replace(/\/+$/, '');
