@@ -81,6 +81,7 @@
     var OWNER = 'globalwebsolutions', REPO = 'ctrls-app', BRANCH = 'main';
     var RAW = 'https://raw.githubusercontent.com/' + OWNER + '/' + REPO + '/' + BRANCH + '/current.json';
     var API = 'https://api.github.com/repos/' + OWNER + '/' + REPO + '/contents/current.json?ref=' + BRANCH;
+    var LAST_KEY = 'ctrls_last_app_url';
     var HOST_RE = /^https:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.trycloudflare\.com$/;
 
     // Only ever redirect to the current Cloudflare quick-tunnel host of this project.
@@ -98,11 +99,7 @@
         .then(function (j) { clearTimeout(timer); return j; });
     }
 
-    function fromRaw() {
-      // ?t= busts the raw.githubusercontent CDN cache so we always get the latest tunnel URL.
-      return fetchJson(RAW + '?t=' + Date.now(), 6000).then(function (j) { return j ? validTarget(j.url) : ''; });
-    }
-
+    // 1) GitHub Contents API: always fresh (the raw CDN lags ~5 min behind commits).
     function fromApi() {
       return fetchJson(API + '&t=' + Date.now(), 6000, { headers: { 'Accept': 'application/vnd.github+json' } }).then(function (j) {
         if (!j || typeof j.content !== 'string') return '';
@@ -113,6 +110,16 @@
       });
     }
 
+    // 2) raw.githubusercontent.com (no rate limit, but cached for a few minutes).
+    function fromRaw() {
+      return fetchJson(RAW + '?t=' + Date.now(), 6000).then(function (j) { return j ? validTarget(j.url) : ''; });
+    }
+
+    // 3) last tunnel that worked on this device.
+    function lastKnown() {
+      try { return validTarget(localStorage.getItem(LAST_KEY) || ''); } catch (e) { return ''; }
+    }
+
     function show(state) {
       document.getElementById('loading').hidden = state !== 'loading';
       document.getElementById('error').hidden = state !== 'error';
@@ -120,8 +127,10 @@
 
     function go() {
       show('loading');
-      fromRaw().then(function (u) { return u || fromApi(); }).then(function (target) {
+      fromApi().then(function (u) { return u || fromRaw(); }).then(function (target) {
+        target = target || lastKnown();
         if (!target) { show('error'); return; }
+        try { localStorage.setItem(LAST_KEY, target); } catch (e) {}
         // Keep Telegram's query + #tgWebAppData hash intact across the redirect.
         var suffix = (location.search || '') + (location.hash || '');
         location.replace(target + '/' + suffix);
